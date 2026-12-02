@@ -159,6 +159,10 @@
   #musicBtn.playing{animation:spin 4s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
 
+  #ytWrap{position:fixed;left:12px;bottom:12px;z-index:40;width:200px;height:113px;border-radius:12px;overflow:hidden;
+    box-shadow:0 8px 20px -8px rgba(90,30,60,.5);background:#000}
+  #ytWrap iframe{width:100%;height:100%;display:block}
+
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
   .reveal{opacity:0;transform:translateY(30px);transition:opacity .8s, transform .8s}
   .reveal.in{opacity:1;transform:none}
@@ -169,6 +173,7 @@
 <div id="bgHearts"></div>
 <canvas id="confetti"></canvas>
 <button id="musicBtn" class="hidden" aria-label="Musik">🎵</button>
+<div id="ytWrap"><div id="yt"></div></div>
 
 <!-- INTRO -->
 <div id="intro" class="screen">
@@ -263,7 +268,8 @@
     </div>
   </section>
 
-  <footer>dibuat dengan 💗 (dan sedikit begadang) khusus buat Dede</footer>
+  <footer>dibuat dengan 💗 (dan sedikit begadang) khusus buat Dede<br>
+    <small>🎵 "Until We Meet Again" oleh Arthur Vyncke (via BreakingCopyright)</small></footer>
 </main>
 
 <div id="lightbox" class="hidden"><img id="lbImg" alt=""></div>
@@ -403,11 +409,35 @@ const Music=(()=>{
     get on(){return playing}
   };
 })();
-$("#musicBtn").onclick=()=>{const on=Music.toggle();$("#musicBtn").classList.toggle("playing",on);$("#musicBtn").textContent=on?"🎵":"🔇";};
+/* ---------- YouTube backsound (fallback: music box di atas) ---------- */
+const YT_VIDEO="JHyhUWcFhWY";
+let ytPlayer=null,ytReady=false,ytFailed=false,ytOn=false;
+window.onYouTubeIframeAPIReady=()=>{
+  ytPlayer=new YT.Player("yt",{videoId:YT_VIDEO,
+    playerVars:{loop:1,playlist:YT_VIDEO,playsinline:1,rel:0,modestbranding:1},
+    events:{
+      onReady:()=>{ytReady=true;ytPlayer.setVolume(70);if(started)ytPlayer.playVideo();},
+      onStateChange:e=>{ytOn=(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.BUFFERING);setMusicIcon(ytOn);},
+      onError:()=>{ytFailed=true;$("#ytWrap").remove();if(started)Music.start();}
+    }});
+};
+(()=>{const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";
+  s.onerror=()=>{ytFailed=true;$("#ytWrap").remove();};document.head.appendChild(s);})();
+let started=false;
+function setMusicIcon(on){$("#musicBtn").classList.toggle("playing",on);$("#musicBtn").textContent=on?"🎵":"🔇";}
+function playMusic(){
+  if(ytFailed){Music.start();setMusicIcon(true);}
+  else if(ytReady){ytPlayer.playVideo();}
+  // belum siap: onReady akan memutar otomatis
+}
+$("#musicBtn").onclick=()=>{
+  if(ytFailed){setMusicIcon(Music.toggle());}
+  else if(ytReady){ytOn?ytPlayer.pauseVideo():ytPlayer.playVideo();}
+};
 
 /* ---------- intro → quiz ---------- */
 $("#startBtn").onclick=()=>{
-  Music.start();$("#musicBtn").classList.remove("hidden");$("#musicBtn").classList.add("playing");
+  started=true;playMusic();$("#musicBtn").classList.remove("hidden");
   $("#intro").classList.add("hidden");$("#quiz").classList.remove("hidden");renderQ();
 };
 
